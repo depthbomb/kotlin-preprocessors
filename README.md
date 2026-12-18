@@ -14,7 +14,7 @@ build-time constants such as feature flags, version strings, and build numbers.
 ```kotlin
 plugins {
     kotlin("jvm") version "2.5.0"
-    id("io.github.depthbomb.kotlin-preprocessors") version "0.1.0"
+    id("io.github.depthbomb.kotlin-preprocessors") version "0.2.0"
 }
 ```
 
