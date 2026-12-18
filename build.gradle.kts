@@ -7,6 +7,5 @@ description = "Gradle plugin that generates Kotlin compile-time definition const
 
 dependencies {
     compileOnly(libs.kotlin.gradle.plugin)
-    implementation(libs.kotlinpoet)
     implementation(libs.idea.ext.gradle.plugin)
 }
