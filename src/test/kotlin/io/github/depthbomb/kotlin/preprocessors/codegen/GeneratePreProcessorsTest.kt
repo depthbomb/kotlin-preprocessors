@@ -134,6 +134,15 @@ class GeneratePreProcessorsTest {
     }
 
     @Test
+    fun `generates unicode identifiers`() {
+        val generated = generate(mapOf("ÅVALUE" to 1), "ÅConfig", "com.exämple")
+
+        assertTrue(generated.contains("package com.exämple"))
+        assertTrue(generated.contains("public object ÅConfig {"))
+        assertProperty(generated, "ÅVALUE", "Int", "1")
+    }
+
+    @Test
     fun `leaves existing files untouched`() {
         withTempDir { dir ->
             val existing = dir.resolve("Existing.kt")
@@ -149,7 +158,7 @@ class GeneratePreProcessorsTest {
     @Test
     fun `rejects invalid identifiers`() {
         withTempDir { dir ->
-            for (invalid in listOf("", "1BAD", "BAD-NAME", "BAD NAME", "BAD.NAME")) {
+            for (invalid in listOf("", "_", "___", "1BAD", "BAD-NAME", "BAD NAME", "BAD.NAME")) {
                 assertFailsWith<IllegalArgumentException> {
                     generateDefinitionsFile(dir, mapOf("VALUE" to 1), invalid)
                 }
@@ -163,7 +172,17 @@ class GeneratePreProcessorsTest {
     @Test
     fun `rejects invalid package names`() {
         withTempDir { dir ->
-            for (invalid in listOf("", ".example", "example.", "com..example", "com.example-name", "com.1example")) {
+            val invalidPackageNames = listOf(
+                "",
+                ".example",
+                "example.",
+                "com..example",
+                "com._",
+                "com.__",
+                "com.example-name",
+                "com.1example",
+            )
+            for (invalid in invalidPackageNames) {
                 assertFailsWith<IllegalArgumentException> {
                     generateDefinitionsFile(dir, mapOf("VALUE" to 1), "TestConfig", invalid)
                 }

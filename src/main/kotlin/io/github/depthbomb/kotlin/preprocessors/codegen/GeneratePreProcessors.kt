@@ -154,18 +154,33 @@ private fun Char.needsUnicodeEscape(): Boolean =
             this == '\u2029'
 
 private fun String.escapeIdentifier(): String =
-    if (this in KOTLIN_KEYWORDS || all { it == '_' }) "`$this`" else this
+    if (this in KOTLIN_KEYWORDS) "`$this`" else this
 
-private fun String.isValidKotlinIdentifier(): Boolean =
-    isNotEmpty() && this.first().isKotlinIdentifierStart() && this.drop(1).all { it.isKotlinIdentifierPart() }
+private fun String.isValidKotlinIdentifier(): Boolean {
+    if (isEmpty() || all { it == '_' }) {
+        return false
+    }
+
+    val firstCodePoint = codePointAt(0)
+    if (firstCodePoint != '_'.code && !Character.isLetter(firstCodePoint)) {
+        return false
+    }
+
+    var index = Character.charCount(firstCodePoint)
+    while (index < length) {
+        val codePoint = codePointAt(index)
+        if (codePoint != '_'.code && !Character.isLetterOrDigit(codePoint)) {
+            return false
+        }
+        index += Character.charCount(codePoint)
+    }
+
+    return true
+}
 
 private fun String.isValidKotlinPackageName(): Boolean = isNotEmpty() && split('.').all { it.isValidKotlinIdentifier() }
 
 private fun String.escapeKotlinPackageName(): String = split('.').joinToString(".") { it.escapeIdentifier() }
-
-private fun Char.isKotlinIdentifierStart(): Boolean = this == '_' || this in 'A'..'Z' || this in 'a'..'z'
-
-private fun Char.isKotlinIdentifierPart(): Boolean = isKotlinIdentifierStart() || this in '0'..'9'
 
 // Keywords after which a generated identifier must be backticked.
 private val KOTLIN_KEYWORDS: Set<String> = setOf(
