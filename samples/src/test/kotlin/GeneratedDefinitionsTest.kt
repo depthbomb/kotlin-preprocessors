@@ -1,7 +1,5 @@
 import kotlincompile.definitions.SamplesBuildConfig
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class GeneratedDefinitionsTest {
     @Test
