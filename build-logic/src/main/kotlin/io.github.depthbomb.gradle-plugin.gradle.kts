@@ -1,9 +1,13 @@
+import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.dokka")
     `java-gradle-plugin`
+    `maven-publish`
+    signing
 }
 
 group = "io.github.depthbomb"
@@ -33,6 +37,89 @@ dependencies {
 tasks.withType<Jar>().configureEach {
     from(rootProject.file("LICENSE")) {
         into("META-INF")
+    }
+}
+
+extensions.configure<JavaPluginExtension> {
+    withSourcesJar()
+}
+
+val htmlDocs = extensions.getByType<DokkaExtension>().dokkaPublications.named("html")
+val apiDocsJar = tasks.register<Jar>("apiDocsJar") {
+    description = "Packages the generated API documentation in the Javadoc JAR."
+    archiveClassifier.set("javadoc")
+    dependsOn(tasks.named("dokkaGeneratePublicationHtml"))
+    from(htmlDocs.flatMap { it.outputDirectory })
+}
+
+val repositoryUrl = providers.gradleProperty("projectUrl")
+    .orElse("https://github.com/depthbomb/kotlin-preprocessors")
+val publishing = extensions.getByType<PublishingExtension>()
+publishing.publications.withType<MavenPublication>().configureEach {
+    if (name == "pluginMaven") {
+        artifact(apiDocsJar)
+    }
+    pom {
+        name.set(project.name)
+        description.set(provider { project.description })
+        url.set(repositoryUrl)
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set(repositoryUrl.map { "$it/blob/main/LICENSE" })
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("depthbomb")
+                name.set("depthbomb")
+                url.set("https://github.com/depthbomb")
+            }
+        }
+        scm {
+            url.set(repositoryUrl)
+            connection.set(repositoryUrl.map { "scm:git:$it.git" })
+            developerConnection.set(repositoryUrl.map {
+                "scm:git:${it.replaceFirst("https://github.com/", "ssh://git@github.com/")}.git"
+            })
+        }
+    }
+}
+
+// Keep release signing and staging separate from ordinary builds and local development.
+if (providers.gradleProperty("centralRelease").isPresent) {
+    extensions.configure<SigningExtension> {
+        useGpgCmd()
+        publishing.publications.withType<MavenPublication>().configureEach {
+            sign(this)
+        }
+    }
+
+    val staging = layout.buildDirectory.dir("central-staging")
+    publishing.repositories.maven {
+        name = "CentralStaging"
+        url = uri(staging)
+    }
+    val clearStaging = tasks.register<Delete>("clearCentralStaging") {
+        description = "Clears the local Central staging repository before publishing."
+        delete(staging)
+    }
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        if (name.endsWith("ToCentralStagingRepository")) {
+            dependsOn(clearStaging)
+        }
+    }
+
+    tasks.register<Zip>("centralBundle") {
+        group = "publishing"
+        description = "Builds a signed ZIP for a manual Central Portal upload."
+        dependsOn("publishAllPublicationsToCentralStagingRepository")
+        from(staging) {
+            exclude("**/*.asc.*", "**/maven-metadata*")
+        }
+        archiveFileName.set("${project.name}-${project.version}-central.zip")
+        destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     }
 }
 
