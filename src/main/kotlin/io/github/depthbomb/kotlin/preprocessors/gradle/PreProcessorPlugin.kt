@@ -1,6 +1,7 @@
 package io.github.depthbomb.kotlin.preprocessors.gradle
 
 import io.github.depthbomb.kotlin.preprocessors.codegen.DEFAULT_DEFINITIONS_OBJECT_NAME
+import io.github.depthbomb.kotlin.preprocessors.codegen.DEFINITIONS_PACKAGE
 import io.github.depthbomb.kotlin.preprocessors.codegen.generateDefinitionsFile
 import org.gradle.api.*
 import org.gradle.api.file.DirectoryProperty
@@ -19,8 +20,8 @@ import javax.inject.Inject
  * DSL for defining compile-time constants that will be generated as a Kotlin `object`.
  *
  * Access this extension through `kotlinDefinitions`, registered by [PreProcessorPlugin]. The generated object is
- * emitted into the `kotlincompile.definitions` package and added to the main Kotlin source set so it can be
- * referenced like regular source.
+ * emitted into [definitionsPackage] and added to the main Kotlin source set so it can be referenced like regular
+ * source.
  *
  * @param objects Gradle object factory used to create the lazy extension properties.
  */
@@ -37,6 +38,10 @@ public abstract class PreProcessorPluginExtension @Inject constructor(objects: O
      */
     public val definitionsObjectName: Property<String> =
         objects.property(String::class.java).convention(DEFAULT_DEFINITIONS_OBJECT_NAME)
+
+    /** Package for the generated Kotlin `object`. Defaults to [DEFINITIONS_PACKAGE]. */
+    public val definitionsPackage: Property<String> =
+        objects.property(String::class.java).convention(DEFINITIONS_PACKAGE)
 
     /**
      * Defines a boolean constant with value `true`.
@@ -106,6 +111,10 @@ public abstract class GenerateDefinitionsTask @Inject constructor() : DefaultTas
     @get:Optional
     public abstract val definitionsObjectName: Property<String>
 
+    /** Package for the generated Kotlin `object`, as a dot-separated sequence of Kotlin identifiers. */
+    @get:Input
+    public abstract val definitionsPackage: Property<String>
+
     /**
      * Directory where the generated Kotlin source file is written.
      *
@@ -135,6 +144,7 @@ public abstract class GenerateDefinitionsTask @Inject constructor() : DefaultTas
             outputDirectory = outDir,
             definitions = definitions.getOrElse(emptyMap()),
             definitionsObjectName = name,
+            definitionsPackage = definitionsPackage.get(),
         )
     }
 }
@@ -180,6 +190,7 @@ public class PreProcessorPlugin : Plugin<Project> {
         ) {
             it.definitions.set(extension.definitions)
             it.definitionsObjectName.set(extension.definitionsObjectName)
+            it.definitionsPackage.set(extension.definitionsPackage)
             it.outputDirectory.set(outputDir)
         }
 

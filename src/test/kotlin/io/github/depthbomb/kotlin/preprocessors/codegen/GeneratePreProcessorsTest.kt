@@ -68,6 +68,13 @@ class GeneratePreProcessorsTest {
     }
 
     @Test
+    fun `generates definitions in the configured package`() {
+        val generated = generate(mapOf("VALUE" to 1), definitionsPackage = "com.example.build")
+
+        assertTrue(generated.contains("package com.example.build"))
+    }
+
+    @Test
     fun `escapes char literals`() {
         val cases = mapOf(
             "QUOTE" to '\'',
@@ -154,6 +161,17 @@ class GeneratePreProcessorsTest {
     }
 
     @Test
+    fun `rejects invalid package names`() {
+        withTempDir { dir ->
+            for (invalid in listOf("", ".example", "example.", "com..example", "com.example-name", "com.1example")) {
+                assertFailsWith<IllegalArgumentException> {
+                    generateDefinitionsFile(dir, mapOf("VALUE" to 1), "TestConfig", invalid)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `rejects unsupported value types`() {
         withTempDir { dir ->
             val error = assertFailsWith<IllegalArgumentException> {
@@ -166,8 +184,9 @@ class GeneratePreProcessorsTest {
     private fun generate(
         definitions: Map<String, Any>,
         objectName: String = "TestConfig",
+        definitionsPackage: String = "kotlincompile.definitions",
     ): String = withTempDir { dir ->
-        val file = generateDefinitionsFile(dir, definitions, objectName)
+        val file = generateDefinitionsFile(dir, definitions, objectName, definitionsPackage)
         assertEquals("$objectName.kt", file.name)
         file.readText()
     }

@@ -18,6 +18,7 @@ class PreProcessorPluginTest {
 
                 kotlinDefinitions {
                     definitionsObjectName.set("CustomConfig")
+                    definitionsPackage.set("com.example.generated")
                     define("DEBUG")
                     define("VERSION", "1.0")
                     defineAll(mapOf("ANSWER" to 42))
@@ -35,6 +36,7 @@ class PreProcessorPluginTest {
             val generated = projectDir.resolve(
                 "build/generated/sources/kotlinDefinitions/main/kotlin/CustomConfig.kt",
             ).readText()
+            assertTrue(generated.contains("package com.example.generated"))
             assertTrue(generated.contains("public object CustomConfig {"))
             assertTrue(generated.contains("public const val ANSWER: Int = 42"))
             assertTrue(generated.contains("public const val DEBUG: Boolean = true"))

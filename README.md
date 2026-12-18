@@ -23,6 +23,7 @@ plugins {
 ```kotlin
 kotlinDefinitions {
     definitionsObjectName.set("BuildConfig") // Optional; defaults to "BuildConfig"
+    definitionsPackage.set("com.example.generated") // Optional; defaults to "kotlincompile.definitions"
 
     define("DEBUG") // Boolean shorthand -> true
     define("APP_VERSION", "1.2.3")
@@ -38,11 +39,11 @@ kotlinDefinitions {
 }
 ```
 
-This generates `<Name>.kt` in `kotlincompile.definitions` under
+This generates `<Name>.kt` in the configured package under
 `build/generated/sources/kotlinDefinitions/main/kotlin/` and adds it to the `main` Kotlin source set:
 
 ```kotlin
-import kotlincompile.definitions.BuildConfig
+import com.example.generated.BuildConfig
 
 if (BuildConfig.DEBUG) {
     println("Debug mode")
@@ -55,7 +56,6 @@ generated values are `const val`s, expressions such as `if (BuildConfig.DEBUG)` 
 ## Limitations
 
 - Targets the Kotlin/JVM Gradle plugin (`org.jetbrains.kotlin.jvm`).
-- Generated package is fixed to `kotlincompile.definitions`.
 
 ## Samples
 
