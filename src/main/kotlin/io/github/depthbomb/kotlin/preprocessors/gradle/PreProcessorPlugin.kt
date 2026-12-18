@@ -188,11 +188,11 @@ public class PreProcessorPlugin : Plugin<Project> {
             val kotlinExt = project.extensions.getByType(KotlinJvmProjectExtension::class.java)
             val main = kotlinExt.sourceSets.getByName("main")
             main.kotlin.srcDir(generationTask)
-        }
 
-        // Ensure any Kotlin compilation task depends on generation (covers KMP/JVM variants and future task names).
-        project.tasks.withType(KotlinCompilationTask::class.java).configureEach {
-            it.dependsOn(generationTask)
+            // Ensure any Kotlin compilation task depends on generation.
+            project.tasks.withType(KotlinCompilationTask::class.java).configureEach {
+                it.dependsOn(generationTask)
+            }
         }
 
         configureIdea(project, generationTask, outputDir)

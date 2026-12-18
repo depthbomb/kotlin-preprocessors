@@ -1,10 +1,7 @@
 package io.github.depthbomb.kotlin.preprocessors.codegen
 
 import java.nio.file.Files
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class GeneratePreProcessorsTest {
     @Test
