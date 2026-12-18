@@ -1,46 +1,77 @@
 # kotlin-preprocessors
-Gradle plugin to define preprocessors for kotlin language
 
-This plugin enable to define kotlin constants from gradle.  
-As constants are inlined by compiler, and checks based on constants results in NOP after compiling,
-it makes constants good candidates for "conditional compiling".  
+Gradle plugin that generates Kotlin `const val` definitions from Gradle build script values, enabling compiler-inlined
+build-time constants such as feature flags, version strings, and build numbers.
 
-## How to use ?
+## Requirements
 
-In your gradle build script, add this plugin:  
+- Gradle 9.x
+- Kotlin Gradle plugin 2.x
+- JDK 25+
+
+## Apply the plugin
+
 ```kotlin
 plugins {
-    kotlin("jvm") version "1.8.20"
-    
-    id("com.utopia-rise.kotlin-preprocessors")
+    kotlin("jvm") version "2.5.0"
+    id("io.github.depthbomb.kotlin-preprocessors") version "0.1.0"
 }
 ```
 
-Then you can add definitions to your project:
+## Define constants
+
 ```kotlin
 kotlinDefinitions {
-    definitionsObjectName.set("WhateverNameYouWant") // Here to avoid overlap if a dependency uses this plugin. BuildConfig by default
+    definitionsObjectName.set("BuildConfig") // Optional; defaults to "BuildConfig"
 
-    define("DEBUG") // if no value specified, default is bool with value set to true.
-    define("APP_VERSION", "1.0.0")
+    define("DEBUG") // Boolean shorthand -> true
+    define("APP_VERSION", "1.2.3")
+    define("BUILD_NUMBER", 42)
+    define("ENABLE_EXPERIMENTAL", false)
+
+    defineAll(
+        mapOf(
+            "API_TIMEOUT_MS" to 30_000L,
+            "DEFAULT_ENV" to "prod",
+        )
+    )
 }
 ```
 
-This will generate a sourceset containing an object with your definitions in `build` directory.  
-Example for sample project in this repo:  
+This generates `<Name>.kt` in `kotlincompile.definitions` under
+`build/generated/sources/kotlinDefinitions/main/kotlin/` and adds it to the `main` Kotlin source set:
+
 ```kotlin
-package kotlincompile.definitions
+import kotlincompile.definitions.BuildConfig
 
-import kotlin.Boolean
-
-public object SamplesBuildConfig {
-    public const val DEBUG: Boolean = true
+if (BuildConfig.DEBUG) {
+    println("Debug mode")
 }
 ```
 
-## How does this work ?
+Supported types: `Boolean`, `Byte`, `Short`, `Int`, `Long`, `Char`, `Float`, `Double`, and `String`. Because the
+generated values are `const val`s, expressions such as `if (BuildConfig.DEBUG)` are folded by the compiler.
 
-This plugin's process is simple.  
-It takes all your definitions, check type is primitive or string, and then uses
-[kotlin poet](https://github.com/square/kotlinpoet) to generate source that is added to source sets.  
-Generation task is set as a dependency for `compileKotlin` task, and to intellij's project sync.
+## Limitations
+
+- Targets the Kotlin/JVM Gradle plugin (`org.jetbrains.kotlin.jvm`).
+- Generated package is fixed to `kotlincompile.definitions`.
+
+## Samples
+
+See [`samples/`](samples/):
+
+```bash
+./gradlew -p samples test
+./gradlew -p samples run
+```
+
+## Development
+
+```bash
+./gradlew build
+```
+
+## License
+
+MIT (see [LICENSE](LICENSE)).

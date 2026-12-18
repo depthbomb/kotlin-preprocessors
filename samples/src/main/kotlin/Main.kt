@@ -1,13 +1,14 @@
 import kotlincompile.definitions.SamplesBuildConfig
 
-fun main(args: Array<String>) {
-    if (SamplesBuildConfig.DEBUG) {
+fun isDebug(): Boolean = SamplesBuildConfig.DEBUG
+
+fun main() {
+    println("APP_VERSION = ${SamplesBuildConfig.APP_VERSION}")
+    println("BUILD_NUMBER = ${SamplesBuildConfig.BUILD_NUMBER}")
+
+    if (isDebug()) {
         println("DEBUG!")
     } else {
         println("not DEBUG!")
     }
-}
-
-fun isDebug(): Boolean {
-    return SamplesBuildConfig.DEBUG
 }

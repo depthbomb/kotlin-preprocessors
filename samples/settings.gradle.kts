@@ -1,21 +1,20 @@
-
-rootProject.name = "samples"
-
-includeBuild("../kotlin-preprocessors") {
-    dependencySubstitution {
-        substitute(module("com.utopia-rise:kotlin-preprocessors")).using(project(":"))
+pluginManagement {
+    includeBuild("..")
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
     }
 }
 
-pluginManagement {
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+dependencyResolutionManagement {
+    @Suppress("UnstableApiUsage")
     repositories {
         mavenCentral()
-        gradlePluginPortal()
-        google()
-    }
-    resolutionStrategy.eachPlugin {
-        if (requested.id.id == "com.utopia-rise.kotlin-preprocessors") {
-            useModule("com.utopia-rise:kotlin-preprocessors:${requested.version}")
-        }
     }
 }
+
+rootProject.name = "samples"
