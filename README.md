@@ -26,21 +26,32 @@ kotlinDefinitions {
     definitionsPackage.set("com.example.generated") // Optional; defaults to "kotlincompile.definitions"
 
     define("DEBUG") // Boolean shorthand -> true
-    define("APP_VERSION", "1.2.3")
+    define("APP_VERSION", providers.gradleProperty("appVersion").orElse("dev"))
     define("BUILD_NUMBER", 42)
-    define("ENABLE_EXPERIMENTAL", false)
+    activeProfile.set(providers.gradleProperty("appEnv").orElse("dev"))
 
-    defineAll(
-        mapOf(
-            "API_TIMEOUT_MS" to 30_000L,
-            "DEFAULT_ENV" to "prod",
-        )
-    )
+    profile("dev") {
+        define("API_BASE_URL", "https://dev-api.example.com")
+    }
+    profile("prod") {
+        define("API_BASE_URL", "https://api.example.com")
+    }
+
+    sourceSet("test") {
+        definitionsObjectName.set("TestBuildConfig")
+        define("API_BASE_URL", "https://fake-api.example.test")
+        define("USE_FAKE_SERVER", true)
+    }
 }
 ```
 
-This generates `<Name>.kt` in the configured package under
-`build/generated/sources/kotlinDefinitions/main/kotlin/` and adds it to the `main` Kotlin source set:
+The provider-backed version stays connected to Gradle task inputs. Select a profile with `-PappEnv=prod`; if no
+property is supplied, the example uses the `dev` profile. Shared values are overlaid by the active profile, then by
+source-set-specific values. Unknown profile names fail the generation task.
+
+The plugin generates `<Name>.kt` under
+`build/generated/sources/kotlinDefinitions/<sourceSet>/kotlin/` and adds it to that Kotlin source set. The test source
+set above gets a separate `TestBuildConfig`, including shared values, with its API URL replaced by the test value.
 
 ```kotlin
 import com.example.generated.BuildConfig
@@ -50,12 +61,43 @@ if (BuildConfig.DEBUG) {
 }
 ```
 
-Supported types: `Boolean`, `Byte`, `Short`, `Int`, `Long`, `Char`, `Float`, `Double`, and `String`. Because the
-generated values are `const val`s, expressions such as `if (BuildConfig.DEBUG)` are folded by the compiler.
+Supported resolved types are `Boolean`, `Byte`, `Short`, `Int`, `Long`, `Char`, `Float`, `Double`, and `String`. Values
+from Gradle providers and values in `defineAll` are supported too. Because generated values are `const val`s,
+expressions such as `if (BuildConfig.DEBUG)` are folded by the compiler. Do not put secrets in generated definitions.
+
+## Kotlin Multiplatform
+
+For Kotlin Multiplatform, the default definitions object is generated into `commonMain`, so shared code can use it. Add
+source-set-specific definitions when a target needs its own object:
+
+```kotlin
+plugins {
+    kotlin("multiplatform") version "2.5.0"
+    id("io.github.depthbomb.kotlin-preprocessors") version "0.2.0"
+}
+
+kotlin {
+    jvm()
+}
+
+kotlinDefinitions {
+    definitionsObjectName.set("SharedBuildConfig")
+    define("APP_VERSION", providers.gradleProperty("appVersion").orElse("dev"))
+
+    sourceSet("jvmMain") {
+        definitionsObjectName.set("JvmBuildConfig")
+        define("JVM_ONLY", true)
+    }
+}
+```
+
+`SharedBuildConfig` is available in `commonMain`; `JvmBuildConfig` is available in `jvmMain`. Each configured source
+set gets a distinct task and output directory.
 
 ## Limitations
 
-- Targets the Kotlin/JVM Gradle plugin (`org.jetbrains.kotlin.jvm`).
+- Supports Kotlin/JVM and Kotlin Multiplatform Gradle plugins.
+- Configured non-default source sets must exist in the applied Kotlin plugin.
 
 ## Samples
 
@@ -64,6 +106,8 @@ See [`samples/`](samples/):
 ```bash
 ./gradlew -p samples test
 ./gradlew -p samples run
+./gradlew -p samples run -PappEnv=prod -PappVersion=1.2.3
+./gradlew -p samples/multiplatform compileKotlinJvm
 ```
 
 ## Development
