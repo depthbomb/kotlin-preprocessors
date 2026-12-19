@@ -126,6 +126,19 @@ class GeneratePreProcessorsTest {
     }
 
     @Test
+    fun `writes large definition sets across output buffer boundaries`() {
+        val definitions = (0 until 500).associate { index -> "VALUE_${index.toString().padStart(3, '0')}" to index }
+        val generated = generate(definitions)
+        val propertyLines = generated.lineSequence().filter { it.startsWith("  public const val ") }.toList()
+        val expectedLines = (0 until 500).map { index ->
+            "  public const val VALUE_${index.toString().padStart(3, '0')}: Int = $index"
+        }
+
+        assertEquals(expectedLines, propertyLines)
+        assertEquals(definitions.size - 1, generated.split("\n\n  public const val ").size - 1)
+    }
+
+    @Test
     fun `backticks keyword identifiers`() {
         val generated = generate(mapOf("class" to 1), "object")
 

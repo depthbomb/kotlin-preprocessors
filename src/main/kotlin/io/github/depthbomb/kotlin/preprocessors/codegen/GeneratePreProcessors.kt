@@ -44,12 +44,12 @@ public fun generateDefinitionsFile(
         require(name.isValidKotlinIdentifier()) {
             "Definition name must be a valid Kotlin identifier: '$name'"
         }
-        val constValue = value.toConstValue()
-        requireNotNull(constValue) {
+        val property = value.toGeneratedProperty(name)
+        requireNotNull(property) {
             "Cannot create definition '$name' with type '${value::class.qualifiedName ?: value::class.simpleName}'. " +
                     "Supported types are: Boolean, Byte, Short, Int, Long, Char, Float, Double, String."
         }
-        properties += GeneratedProperty(name, constValue)
+        properties += property
     }
 
     outputDirectory.mkdirs()
@@ -62,35 +62,55 @@ public fun generateDefinitionsFile(
         writer.write("public object ")
         writer.write(definitionsObjectName.escapeIdentifier())
         writer.write(" {\n")
-        for ((index, property) in properties.withIndex()) {
-            if (index > 0) writer.write("\n")
-            writer.write("  public const val ")
-            writer.write(property.name.escapeIdentifier())
-            writer.write(": ")
-            writer.write(property.value.typeName)
-            writer.write(" = ")
-            writer.write(property.value.literal)
-            writer.write("\n")
+        if (properties.size < BUFFERED_PROPERTY_COUNT_THRESHOLD) {
+            for ((index, property) in properties.withIndex()) {
+                if (index > 0) writer.write("\n")
+                writer.write("  public const val ")
+                writer.write(property.name.escapeIdentifier())
+                writer.write(": ")
+                writer.write(property.typeName)
+                writer.write(" = ")
+                writer.write(property.literal)
+                writer.write("\n")
+            }
+        } else {
+            val propertyBuffer = StringBuilder(PROPERTY_BUFFER_SIZE)
+            for ((index, property) in properties.withIndex()) {
+                if (index > 0) propertyBuffer.append('\n')
+                propertyBuffer.append("  public const val ")
+                    .append(property.name.escapeIdentifier())
+                    .append(": ")
+                    .append(property.typeName)
+                    .append(" = ")
+                    .append(property.literal)
+                    .append('\n')
+                if (propertyBuffer.length >= PROPERTY_BUFFER_SIZE) {
+                    writer.write(propertyBuffer.toString())
+                    propertyBuffer.setLength(0)
+                }
+            }
+            if (propertyBuffer.isNotEmpty()) writer.write(propertyBuffer.toString())
         }
         writer.write("}\n")
     }
     return outFile
 }
 
-private data class GeneratedProperty(val name: String, val value: ConstValue)
+private data class GeneratedProperty(val name: String, val typeName: String, val literal: String)
 
-private data class ConstValue(val typeName: String, val literal: String)
+private const val PROPERTY_BUFFER_SIZE = 8 * 1024
+private const val BUFFERED_PROPERTY_COUNT_THRESHOLD = 128
 
-private fun Any.toConstValue(): ConstValue? = when (this) {
-    is Boolean -> ConstValue("Boolean", toString())
-    is Byte -> ConstValue("Byte", toString())
-    is Short -> ConstValue("Short", toString())
-    is Int -> ConstValue("Int", toString())
-    is Long -> ConstValue("Long", if (this == Long.MIN_VALUE) "Long.MIN_VALUE" else "${this}L")
-    is Char -> ConstValue("Char", charLiteral(this))
-    is Float -> ConstValue("Float", floatLiteral(this))
-    is Double -> ConstValue("Double", doubleLiteral(this))
-    is String -> ConstValue("String", stringLiteral(this))
+private fun Any.toGeneratedProperty(name: String): GeneratedProperty? = when (this) {
+    is Boolean -> GeneratedProperty(name, "Boolean", toString())
+    is Byte -> GeneratedProperty(name, "Byte", toString())
+    is Short -> GeneratedProperty(name, "Short", toString())
+    is Int -> GeneratedProperty(name, "Int", toString())
+    is Long -> GeneratedProperty(name, "Long", if (this == Long.MIN_VALUE) "Long.MIN_VALUE" else "${this}L")
+    is Char -> GeneratedProperty(name, "Char", charLiteral(this))
+    is Float -> GeneratedProperty(name, "Float", floatLiteral(this))
+    is Double -> GeneratedProperty(name, "Double", doubleLiteral(this))
+    is String -> GeneratedProperty(name, "String", stringLiteral(this))
     else -> null
 }
 
