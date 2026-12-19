@@ -8,7 +8,7 @@ kotlinDefinitions {
     definitionsObjectName.set("SamplesBuildConfig")
     define("APP_VERSION", providers.gradleProperty("appVersion").orElse("0.1.0"))
     define("DEBUG")
-    define("BUILD_NUMBER", 42)
+    define("BUILD_NUMBER") { 40 + 2 }
     activeProfile.set(providers.gradleProperty("appEnv").orElse("dev"))
 
     profile("dev") {

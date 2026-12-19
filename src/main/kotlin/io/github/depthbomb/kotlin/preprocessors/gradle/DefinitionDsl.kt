@@ -9,6 +9,7 @@ import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.gradle.api.provider.ProviderFactory
 import org.gradle.api.provider.SetProperty
 import javax.inject.Inject
 
@@ -20,10 +21,12 @@ import javax.inject.Inject
  * when that task runs.
  *
  * @param values Gradle-managed map holding the declarations.
+ * @param providerFactory Gradle provider factory used to keep computed definitions lazy.
  * @param keyPrefix prefix used internally to namespace profile definitions.
  */
 public open class PreProcessorDefinitionSpec internal constructor(
     private val values: MapProperty<String, Any>,
+    private val providerFactory: ProviderFactory,
     private val keyPrefix: String = "",
 ) {
     internal val definitions: MapProperty<String, Any>
@@ -69,6 +72,22 @@ public open class PreProcessorDefinitionSpec internal constructor(
     }
 
     /**
+     * Defines a constant from a computation.
+     *
+     * The lambda is evaluated lazily when Gradle resolves the generation task's inputs. Its result must be a supported,
+     * non-null Kotlin constant type: `Boolean`, `Byte`, `Short`, `Int`, `Long`, `Char`, `Float`, `Double`, or `String`.
+     * The computed value is tracked as a task input and emitted as a Kotlin `const val`.
+     * Keep the computation independent of project state for configuration-cache compatibility; use the [Provider]
+     * overload for Gradle-managed values.
+     *
+     * @param name generated property name; it must be a valid Kotlin identifier.
+     * @param value computation that returns a supported, non-null constant value.
+     */
+    public fun define(name: String, value: () -> Any) {
+        define(name, providerFactory.provider { value() })
+    }
+
+    /**
      * Defines multiple constants from a map of literals and/or Gradle providers.
      *
      * Values with names already present in this spec are replaced.
@@ -90,13 +109,16 @@ public open class PreProcessorDefinitionSpec internal constructor(
  *
  * @param name Kotlin source-set name, such as `test`, `commonMain`, or `jvmMain`.
  * @param objects Gradle object factory used to create managed properties.
+ * @param providerFactory Gradle provider factory used to keep computed definitions lazy.
  */
 public class PreProcessorSourceSet internal constructor(
     /** Kotlin source-set name this configuration applies to. */
     public val name: String,
     objects: ObjectFactory,
+    providerFactory: ProviderFactory,
 ) : PreProcessorDefinitionSpec(
     objects.mapProperty(String::class.java, Any::class.java).convention(emptyMap()),
+    providerFactory,
 ) {
     /**
      * Optional generated object name for this source set.
@@ -123,9 +145,15 @@ public class PreProcessorSourceSet internal constructor(
  * Kotlin Multiplatform. Applying the plugin without either Kotlin plugin still registers the main generation task.
  *
  * @param objects Gradle object factory used to create managed extension properties and source-set configurations.
+ * @param providerFactory Gradle provider factory used to keep computed definitions lazy.
  */
-public abstract class PreProcessorPluginExtension @Inject constructor(objects: ObjectFactory) :
-    PreProcessorDefinitionSpec(objects.mapProperty(String::class.java, Any::class.java).convention(emptyMap())) {
+public abstract class PreProcessorPluginExtension @Inject constructor(
+    objects: ObjectFactory,
+    private val providerFactory: ProviderFactory,
+) : PreProcessorDefinitionSpec(
+    objects.mapProperty(String::class.java, Any::class.java).convention(emptyMap()),
+    providerFactory,
+) {
 
     /**
      * Default name for generated Kotlin objects.
@@ -160,7 +188,7 @@ public abstract class PreProcessorPluginExtension @Inject constructor(objects: O
     internal val sourceSets: NamedDomainObjectContainer<PreProcessorSourceSet> =
         objects.domainObjectContainer(
             PreProcessorSourceSet::class.java,
-            NamedDomainObjectFactory { name -> PreProcessorSourceSet(name, objects) },
+            NamedDomainObjectFactory { name -> PreProcessorSourceSet(name, objects, providerFactory) },
         )
 
     init {
@@ -200,6 +228,7 @@ public abstract class PreProcessorPluginExtension @Inject constructor(objects: O
         action.execute(
             PreProcessorDefinitionSpec(
                 profileDefinitions,
+                providerFactory,
                 profileDefinitionPrefix(name),
             ),
         )

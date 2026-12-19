@@ -27,7 +27,7 @@ kotlinDefinitions {
 
     define("DEBUG") // Boolean shorthand -> true
     define("APP_VERSION", providers.gradleProperty("appVersion").orElse("dev"))
-    define("BUILD_NUMBER", 42)
+    define("BUILD_NUMBER") { 40 + 2 }
     activeProfile.set(providers.gradleProperty("appEnv").orElse("dev"))
 
     profile("dev") {
@@ -48,6 +48,10 @@ kotlinDefinitions {
 The provider-backed version stays connected to Gradle task inputs. Select a profile with `-PappEnv=prod`; if no
 property is supplied, the example uses the `dev` profile. Shared values are overlaid by the active profile, then by
 source-set-specific values. Unknown profile names fail the generation task.
+
+Use a lambda when a definition needs to be computed from build logic. Gradle evaluates it lazily when resolving the
+generation task's inputs, and its result must be one of the supported constant types. The generated value is still a
+Kotlin `const val`, so the Kotlin compiler can inline it just like a literal or provider-backed value.
 
 The plugin generates `<Name>.kt` under
 `build/generated/sources/kotlinDefinitions/<sourceSet>/kotlin/` and adds it to that Kotlin source set. The test source
@@ -112,10 +116,8 @@ See [`samples/`](samples/):
 
 ## Development
 
-```bash
-./gradlew build
-```
+Run `./gradlew build` to build and test the plugin.
 
-## License
+The JVM sample computes `BUILD_NUMBER` with a lambda in `samples/build.gradle.kts`.
+Unsupported lambda return types fail the generation task.
 
-MIT (see [LICENSE](LICENSE)).

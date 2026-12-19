@@ -21,6 +21,7 @@ class PreProcessorPluginTest {
                     definitionsPackage.set("com.example.generated")
                     define("DEBUG")
                     define("VERSION", "1.0")
+                    define("CALCULATED_NUMBER") { 40 + 2 }
                     defineAll(mapOf("ANSWER" to 42))
                 }
                 """.trimIndent() + "\n",
@@ -39,6 +40,7 @@ class PreProcessorPluginTest {
             assertTrue(generated.contains("package com.example.generated"))
             assertTrue(generated.contains("public object CustomConfig {"))
             assertTrue(generated.contains("public const val ANSWER: Int = 42"))
+            assertTrue(generated.contains("public const val CALCULATED_NUMBER: Int = 42"))
             assertTrue(generated.contains("public const val DEBUG: Boolean = true"))
             assertTrue(generated.contains("public const val VERSION: String = \"1.0\""))
 
@@ -48,6 +50,37 @@ class PreProcessorPluginTest {
                 .withArguments("generateKotlinDefinitions", "--configuration-cache", "--stacktrace")
                 .build()
             assertEquals(TaskOutcome.UP_TO_DATE, upToDate.task(":generateKotlinDefinitions")?.outcome)
+        }
+    }
+
+    @Test
+    fun `rejects unsupported values returned by definition lambdas`() {
+        withTempProject { projectDir ->
+            projectDir.resolve("settings.gradle.kts").writeText("rootProject.name = \"test-project\"\n")
+            projectDir.resolve("build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.depthbomb.kotlin-preprocessors")
+                }
+
+                kotlinDefinitions {
+                    define("UNSUPPORTED") { listOf(1, 2) }
+                }
+                """.trimIndent() + "\n",
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("generateKotlinDefinitions")
+                .buildAndFail()
+
+            assertTrue(result.output.contains("Cannot create definition 'UNSUPPORTED'"))
+            assertTrue(
+                result.output.contains(
+                    "Supported types are: Boolean, Byte, Short, Int, Long, Char, Float, Double, String.",
+                ),
+            )
         }
     }
 
