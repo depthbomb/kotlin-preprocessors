@@ -2,8 +2,12 @@
 kotlin = "2.5.0"
 dokka = "2.3.1"
 idea-ext = "1.4.1"
+versions = "0.67.0"
 
 [libraries]
 dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 idea-ext-gradle-plugin = { module = "gradle.plugin.org.jetbrains.gradle.plugin.idea-ext:gradle-idea-ext", version.ref = "idea-ext" }
+
+[plugins]
+versions = { id = "io.github.ben-manes.versions", version.ref = "versions" }

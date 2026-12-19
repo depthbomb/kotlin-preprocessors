@@ -1,8 +1,9 @@
 plugins {
     id("io.github.depthbomb.gradle-plugin")
+    alias(libs.plugins.versions)
 }
 
-version = "0.2.0"
+version = "0.3.0"
 description = "Gradle plugin that generates Kotlin compile-time definition constants from Gradle build script values."
 
 dependencies {
