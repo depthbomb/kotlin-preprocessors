@@ -1,17 +1,16 @@
 package io.github.depthbomb.kotlin.preprocessors.gradle
 
-import io.github.depthbomb.kotlin.preprocessors.codegen.*
-import java.io.File
+import io.github.depthbomb.kotlin.preprocessors.codegen.DEFAULT_DEFINITIONS_OBJECT_NAME
+import io.github.depthbomb.kotlin.preprocessors.codegen.generateDefinitionsFile
 import org.gradle.api.*
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.SourceDirectorySet
-import org.gradle.api.provider.MapProperty
-import org.gradle.api.provider.Property
-import org.gradle.api.provider.SetProperty
+import org.gradle.api.provider.*
 import org.gradle.api.tasks.*
 import org.gradle.plugins.ide.idea.IdeaPlugin
 import org.gradle.plugins.ide.idea.model.IdeaModel
 import org.jetbrains.gradle.ext.*
+import java.io.File
 import javax.inject.Inject
 
 /**
@@ -82,7 +81,7 @@ public abstract class GenerateDefinitionsTask @Inject constructor() : DefaultTas
         if (selectedProfile != null) {
             require(selectedProfile in registeredProfiles) {
                 "No Kotlin definitions profile named '$selectedProfile' is registered. " +
-                    "Registered profiles: ${registeredProfiles.sorted().joinToString().ifEmpty { "<none>" }}"
+                        "Registered profiles: ${registeredProfiles.sorted().joinToString().ifEmpty { "<none>" }}"
             }
         }
 
@@ -236,7 +235,7 @@ public class PreProcessorPlugin : Plugin<Project> {
         task: GenerateDefinitionsTask,
         extension: PreProcessorPluginExtension,
         sourceSet: PreProcessorSourceSet,
-        outputDirectory: org.gradle.api.provider.Provider<org.gradle.api.file.Directory>,
+        outputDirectory: Provider<org.gradle.api.file.Directory>,
     ) {
         task.definitions.set(extension.definitions)
         task.sourceSetDefinitions.set(sourceSet.definitions)
@@ -274,7 +273,7 @@ public class PreProcessorPlugin : Plugin<Project> {
     private fun configureIdea(
         project: Project,
         generationTask: TaskProvider<GenerateDefinitionsTask>,
-        outputDir: org.gradle.api.provider.Provider<org.gradle.api.file.Directory>,
+        outputDir: Provider<org.gradle.api.file.Directory>,
     ) {
         val ideaModel = project.extensions.findByType(IdeaModel::class.java)
         if (ideaModel != null) {
@@ -284,13 +283,13 @@ public class PreProcessorPlugin : Plugin<Project> {
 
         val rootIdea = project.rootProject.extensions.findByType(IdeaModel::class.java) ?: return
         if (runCatching {
-            // idea-ext adds `settings { taskTriggers { ... } }` to the IDEA project model.
-            rootIdea.project?.settings {
-                taskTriggers {
-                    afterSync(generationTask)
+                // idea-ext adds `settings { taskTriggers { ... } }` to the IDEA project model.
+                rootIdea.project?.settings {
+                    taskTriggers {
+                        afterSync(generationTask)
+                    }
                 }
-            }
-        }.isFailure) {
+            }.isFailure) {
             return
         }
     }

@@ -40,7 +40,7 @@ public fun generateDefinitionsFile(
 
     val sortedDefinitions = definitions.entries.sortedBy { it.key }
     val properties = ArrayList<GeneratedProperty>(sortedDefinitions.size)
-    for ((name, value) in sortedDefinitions) {
+    for ([name, value] in sortedDefinitions) {
         require(name.isValidKotlinIdentifier()) {
             "Definition name must be a valid Kotlin identifier: '$name'"
         }
@@ -63,7 +63,7 @@ public fun generateDefinitionsFile(
         writer.write(definitionsObjectName.escapeIdentifier())
         writer.write(" {\n")
         if (properties.size < BUFFERED_PROPERTY_COUNT_THRESHOLD) {
-            for ((index, property) in properties.withIndex()) {
+            for ([index, property] in properties.withIndex()) {
                 if (index > 0) writer.write("\n")
                 writer.write("  public const val ")
                 writer.write(property.name.escapeIdentifier())
@@ -75,7 +75,7 @@ public fun generateDefinitionsFile(
             }
         } else {
             val propertyBuffer = StringBuilder(PROPERTY_BUFFER_SIZE)
-            for ((index, property) in properties.withIndex()) {
+            for ([index, property] in properties.withIndex()) {
                 if (index > 0) propertyBuffer.append('\n')
                 propertyBuffer.append("  public const val ")
                     .append(property.name.escapeIdentifier())

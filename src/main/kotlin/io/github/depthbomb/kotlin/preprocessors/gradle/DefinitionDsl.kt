@@ -2,15 +2,9 @@ package io.github.depthbomb.kotlin.preprocessors.gradle
 
 import io.github.depthbomb.kotlin.preprocessors.codegen.DEFAULT_DEFINITIONS_OBJECT_NAME
 import io.github.depthbomb.kotlin.preprocessors.codegen.DEFINITIONS_PACKAGE
-import org.gradle.api.Action
-import org.gradle.api.NamedDomainObjectContainer
-import org.gradle.api.NamedDomainObjectFactory
+import org.gradle.api.*
 import org.gradle.api.model.ObjectFactory
-import org.gradle.api.provider.MapProperty
-import org.gradle.api.provider.Property
-import org.gradle.api.provider.Provider
-import org.gradle.api.provider.ProviderFactory
-import org.gradle.api.provider.SetProperty
+import org.gradle.api.provider.*
 import javax.inject.Inject
 
 /**
@@ -96,7 +90,7 @@ public open class PreProcessorDefinitionSpec internal constructor(
      * Gradle provider.
      */
     public fun defineAll(values: Map<String, Any>) {
-        for ((name, value) in values) define(name, value)
+        for ([name, value] in values) define(name, value)
     }
 }
 
@@ -186,10 +180,9 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
         objects.setProperty(String::class.java).convention(emptySet())
 
     internal val sourceSets: NamedDomainObjectContainer<PreProcessorSourceSet> =
-        objects.domainObjectContainer(
-            PreProcessorSourceSet::class.java,
-            NamedDomainObjectFactory { name -> PreProcessorSourceSet(name, objects, providerFactory) },
-        )
+        objects.domainObjectContainer(PreProcessorSourceSet::class.java) { name ->
+            PreProcessorSourceSet(name, objects, providerFactory)
+        }
 
     init {
         sourceSets.maybeCreate("main")
@@ -200,7 +193,8 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
      *
      * The plugin registers a dedicated generation task and output directory for each configured source set other than
      * the plugin's default (`main` on Kotlin/JVM or `commonMain` on Kotlin Multiplatform). When a Kotlin plugin is
-     * applied, [name][PreProcessorSourceSet.name] must identify one of its source sets.
+     * applied, [name][PreProcessorSourceSet.name] must identify one of its source sets. Names must be unique ignoring
+     * case to avoid generated task and output-directory collisions.
      *
      * @param name existing or intended Kotlin source-set name.
      * @param action configuration applied to the source-set definitions.
@@ -208,6 +202,10 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
     public fun sourceSet(name: String, action: Action<in PreProcessorSourceSet>) {
         require(name.matches(Regex("[A-Za-z][A-Za-z0-9_]*"))) {
             "Source-set name must start with a letter and contain only letters, digits, or underscores: '$name'"
+        }
+        val conflictingName = sourceSets.names.firstOrNull { it != name && it.equals(name, ignoreCase = true) }
+        require(conflictingName == null) {
+            "Source-set names must be unique ignoring case: '$name' conflicts with '$conflictingName'"
         }
         action.execute(sourceSets.maybeCreate(name))
     }

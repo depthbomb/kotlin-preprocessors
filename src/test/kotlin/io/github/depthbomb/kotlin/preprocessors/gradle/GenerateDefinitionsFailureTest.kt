@@ -2,9 +2,7 @@ package io.github.depthbomb.kotlin.preprocessors.gradle
 
 import org.gradle.testkit.runner.GradleRunner
 import java.nio.file.Files
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class GenerateDefinitionsFailureTest {
     @Test

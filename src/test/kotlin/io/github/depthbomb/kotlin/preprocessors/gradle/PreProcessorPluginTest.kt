@@ -311,14 +311,14 @@ class PreProcessorPluginTest {
                 parentFile.mkdirs()
                 writeText(
                     "import kotlincompile.definitions.MainDefinitions\n" +
-                        "fun mainValue(): Int = MainDefinitions.MAIN_VALUE\n",
+                            "fun mainValue(): Int = MainDefinitions.MAIN_VALUE\n",
                 )
             }
             projectDir.resolve("src/test/kotlin/TestUse.kt").apply {
                 parentFile.mkdirs()
                 writeText(
                     "import kotlincompile.tests.TestDefinitions\n" +
-                        "fun testValue(): Int = TestDefinitions.TEST_VALUE\n",
+                            "fun testValue(): Int = TestDefinitions.TEST_VALUE\n",
                 )
             }
 
@@ -388,15 +388,15 @@ class PreProcessorPluginTest {
                 parentFile.mkdirs()
                 writeText(
                     "import kotlincompile.definitions.SharedDefinitions\n" +
-                        "fun commonValue(): Int = SharedDefinitions.SHARED_VALUE\n",
+                            "fun commonValue(): Int = SharedDefinitions.SHARED_VALUE\n",
                 )
             }
             projectDir.resolve("src/jvmMain/kotlin/JvmUse.kt").apply {
                 parentFile.mkdirs()
                 writeText(
                     "import kotlincompile.definitions.JvmDefinitions\n" +
-                        "import kotlincompile.definitions.SharedDefinitions\n" +
-                        "fun jvmValue(): Int = JvmDefinitions.JVM_VALUE + SharedDefinitions.SHARED_VALUE\n",
+                            "import kotlincompile.definitions.SharedDefinitions\n" +
+                            "fun jvmValue(): Int = JvmDefinitions.JVM_VALUE + SharedDefinitions.SHARED_VALUE\n",
                 )
             }
 
