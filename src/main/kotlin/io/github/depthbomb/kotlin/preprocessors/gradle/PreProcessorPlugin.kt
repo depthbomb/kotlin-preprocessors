@@ -1,6 +1,7 @@
 package io.github.depthbomb.kotlin.preprocessors.gradle
 
 import io.github.depthbomb.kotlin.preprocessors.codegen.*
+import java.io.File
 import org.gradle.api.*
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.SourceDirectorySet
@@ -16,10 +17,10 @@ import javax.inject.Inject
 /**
  * Gradle task that generates Kotlin constant definitions from configured [PreProcessorPluginExtension] values.
  *
- * The task is registered as `generateKotlinDefinitions` by [PreProcessorPlugin]. Before generating, it clears
- * [outputDirectory] so stale generated sources from removed or renamed definitions do not remain. The generated file
- * is written to [outputDirectory] using [definitionsObjectName], or [DEFAULT_DEFINITIONS_OBJECT_NAME] when the name is
- * unset or blank.
+ * The task is registered as `generateKotlinDefinitions` by [PreProcessorPlugin]. After generating successfully, it
+ * replaces [outputDirectory] so stale generated sources from removed or renamed definitions do not remain. The
+ * generated file is written to [outputDirectory] using [definitionsObjectName], or
+ * [DEFAULT_DEFINITIONS_OBJECT_NAME] when the name is unset or blank.
  */
 @CacheableTask
 public abstract class GenerateDefinitionsTask @Inject constructor() : DefaultTask() {
@@ -72,7 +73,7 @@ public abstract class GenerateDefinitionsTask @Inject constructor() : DefaultTas
         description = "Generates Kotlin compile-time definition constants."
     }
 
-    /** Clears [outputDirectory], merges the configured values, and writes the generated definitions source file. */
+    /** Merges configured values and replaces [outputDirectory] after the generated source is ready. */
     @TaskAction
     public fun generate() {
         val outDir = outputDirectory.asFile.get()
@@ -95,15 +96,43 @@ public abstract class GenerateDefinitionsTask @Inject constructor() : DefaultTas
         effectiveDefinitions.putAll(sourceSetDefinitions.getOrElse(emptyMap()))
 
         val name = definitionsObjectName.orNull?.takeIf { it.isNotBlank() } ?: DEFAULT_DEFINITIONS_OBJECT_NAME
-        // Clean stale outputs only after validating the selected profile and resolving task inputs.
-        if (outDir.exists()) outDir.deleteRecursively()
+        val stagingDir = temporaryDir.resolve("generated-definitions")
+        stagingDir.deleteRecursively()
         generateDefinitionsFile(
-            outputDirectory = outDir,
+            outputDirectory = stagingDir,
             definitions = effectiveDefinitions,
             definitionsObjectName = name,
             definitionsPackage = definitionsPackage.get(),
         )
+        replaceOutputDirectory(stagingDir, outDir, temporaryDir.resolve("previous-definitions"))
     }
+}
+
+private fun replaceOutputDirectory(stagingDirectory: File, outputDirectory: File, backupDirectory: File) {
+    if (backupDirectory.exists()) backupDirectory.deleteRecursively()
+    val outputParent = outputDirectory.parentFile
+    check(outputParent == null || outputParent.exists() || outputParent.mkdirs()) {
+        "Could not create output directory '${outputParent?.path}'"
+    }
+    val hadPreviousOutput = outputDirectory.exists()
+    if (hadPreviousOutput) {
+        check(outputDirectory.renameTo(backupDirectory)) {
+            "Could not move previous definitions from '$outputDirectory'"
+        }
+    }
+
+    try {
+        check(stagingDirectory.renameTo(outputDirectory)) {
+            "Could not move generated definitions into '$outputDirectory'"
+        }
+    } catch (failure: Throwable) {
+        if (hadPreviousOutput && backupDirectory.exists() && !backupDirectory.renameTo(outputDirectory)) {
+            failure.addSuppressed(GradleException("Could not restore previous definitions to '$outputDirectory'"))
+        }
+        throw failure
+    }
+
+    if (hadPreviousOutput) backupDirectory.deleteRecursively()
 }
 
 private fun decodeProfileDefinitionKey(key: String): Pair<String, String> {
