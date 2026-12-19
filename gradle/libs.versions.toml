@@ -1,6 +1,6 @@
 [versions]
 kotlin = "2.5.0"
-dokka = "2.3.0"
+dokka = "2.3.1"
 idea-ext = "1.4.1"
 
 [libraries]
