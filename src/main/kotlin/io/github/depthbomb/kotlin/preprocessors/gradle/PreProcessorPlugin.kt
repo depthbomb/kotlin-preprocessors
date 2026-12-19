@@ -1,8 +1,6 @@
 package io.github.depthbomb.kotlin.preprocessors.gradle
 
-import io.github.depthbomb.kotlin.preprocessors.codegen.DEFAULT_DEFINITIONS_OBJECT_NAME
-import io.github.depthbomb.kotlin.preprocessors.codegen.DEFINITIONS_PACKAGE
-import io.github.depthbomb.kotlin.preprocessors.codegen.generateDefinitionsFile
+import io.github.depthbomb.kotlin.preprocessors.codegen.*
 import org.gradle.api.*
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.model.ObjectFactory
@@ -221,13 +219,15 @@ public class PreProcessorPlugin : Plugin<Project> {
         }
 
         val rootIdea = project.rootProject.extensions.findByType(IdeaModel::class.java) ?: return
-        runCatching {
+        if (runCatching {
             // idea-ext adds `settings { taskTriggers { ... } }` to the IDEA project model.
             rootIdea.project?.settings {
                 taskTriggers {
                     afterSync(generationTask)
                 }
             }
+        }.isFailure) {
+            return
         }
     }
 }
