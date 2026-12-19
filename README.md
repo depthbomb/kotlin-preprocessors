@@ -14,7 +14,7 @@ build-time constants such as feature flags, version strings, and build numbers.
 ```kotlin
 plugins {
     kotlin("jvm") version "2.5.0"
-    id("io.github.depthbomb.kotlin-preprocessors") version "0.2.0"
+    id("io.github.depthbomb.kotlin-preprocessors") version "0.3.0"
 }
 ```
 
@@ -73,7 +73,7 @@ source-set-specific definitions when a target needs its own object:
 ```kotlin
 plugins {
     kotlin("multiplatform") version "2.5.0"
-    id("io.github.depthbomb.kotlin-preprocessors") version "0.2.0"
+    id("io.github.depthbomb.kotlin-preprocessors") version "0.3.0"
 }
 
 kotlin {
