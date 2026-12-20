@@ -1,7 +1,7 @@
 # kotlin-preprocessors
 
-Gradle plugin that generates Kotlin `const val` definitions from Gradle build script values, enabling compiler-inlined
-build-time constants such as feature flags, version strings, and build numbers.
+Gradle plugin that generates Kotlin `const val` definitions from build script values, such as feature flags, versions,
+and build numbers.
 
 ## Requirements
 
@@ -45,17 +45,17 @@ kotlinDefinitions {
 }
 ```
 
-The provider-backed version stays connected to Gradle task inputs. Select a profile with `-PappEnv=prod`; if no
-property is supplied, the example uses the `dev` profile. Shared values are overlaid by the active profile, then by
-source-set-specific values. Unknown profile names fail the generation task.
+Provider-backed values remain connected to Gradle task inputs. Select a profile with `-PappEnv=prod`; it defaults to
+`dev`. Values are applied in this order: shared definitions, active profile, then source-set-specific definitions.
+Unknown profiles fail generation.
 
-Use a lambda when a definition needs to be computed from build logic. Gradle evaluates it lazily when resolving the
-generation task's inputs, and its result must be one of the supported constant types. The generated value is still a
-Kotlin `const val`, so the Kotlin compiler can inline it just like a literal or provider-backed value.
+Use a lambda for values computed from build logic. It is evaluated lazily when task inputs are resolved and must return
+a supported constant type. Tasks using lambdas skip configuration-cache reuse because their results may change between
+builds. Prefer Gradle providers when possible to keep configuration-cache compatibility. Generated values are Kotlin
+`const val`s, so the compiler can inline them.
 
-The plugin generates `<Name>.kt` under
-`build/generated/sources/kotlinDefinitions/<sourceSet>/kotlin/` and adds it to that Kotlin source set. The test source
-set above gets a separate `TestBuildConfig`, including shared values, with its API URL replaced by the test value.
+The plugin generates `<Name>.kt` under `build/generated/sources/kotlinDefinitions/<sourceSet>/kotlin/` and adds it to
+that source set. In the example, `test` gets a separate `TestBuildConfig` with shared values and its own API URL.
 
 ```kotlin
 import com.example.generated.BuildConfig
@@ -65,14 +65,13 @@ if (BuildConfig.DEBUG) {
 }
 ```
 
-Supported resolved types are `Boolean`, `Byte`, `Short`, `Int`, `Long`, `Char`, `Float`, `Double`, and `String`. Values
-from Gradle providers and values in `defineAll` are supported too. Because generated values are `const val`s,
-expressions such as `if (BuildConfig.DEBUG)` are folded by the compiler. Do not put secrets in generated definitions.
+Supported types are `Boolean`, `Byte`, `Short`, `Int`, `Long`, `Char`, `Float`, `Double`, and `String`. Gradle provider
+values and `defineAll` are supported too. Do not put secrets in generated definitions.
 
 ## Kotlin Multiplatform
 
-For Kotlin Multiplatform, the default definitions object is generated into `commonMain`, so shared code can use it. Add
-source-set-specific definitions when a target needs its own object:
+For Kotlin Multiplatform, the default definitions object is generated in `commonMain`. Configure a source set when a
+target needs its own object:
 
 ```kotlin
 plugins {
@@ -95,8 +94,8 @@ kotlinDefinitions {
 }
 ```
 
-`SharedBuildConfig` is available in `commonMain`; `JvmBuildConfig` is available in `jvmMain`. Each configured source
-set gets a distinct task and output directory.
+`SharedBuildConfig` is available in `commonMain`, and `JvmBuildConfig` in `jvmMain`. Each configured source set gets its
+own task and output directory.
 
 ## Limitations
 
@@ -105,7 +104,7 @@ set gets a distinct task and output directory.
 
 ## Samples
 
-See [`samples/`](samples/):
+Run the samples from [`samples/`](samples/):
 
 ```bash
 ./gradlew -p samples test
@@ -116,8 +115,6 @@ See [`samples/`](samples/):
 
 ## Development
 
-Run `./gradlew build` to build and test the plugin.
-
-The JVM sample computes `BUILD_NUMBER` with a lambda in `samples/build.gradle.kts`.
-Unsupported lambda return types fail the generation task.
+Run `./gradlew build` to build and test the plugin. The JVM sample computes `BUILD_NUMBER` with a lambda;
+unsupported lambda return types fail generation.
 

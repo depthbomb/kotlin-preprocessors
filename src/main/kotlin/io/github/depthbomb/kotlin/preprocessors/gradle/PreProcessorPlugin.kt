@@ -87,8 +87,8 @@ public abstract class GenerateDefinitionsTask @Inject constructor() : DefaultTas
 
         val effectiveDefinitions = LinkedHashMap(definitions.getOrElse(emptyMap()))
         if (selectedProfile != null) {
-            for ((encodedName, value) in profileDefinitions.getOrElse(emptyMap())) {
-                val (profileName, definitionName) = decodeProfileDefinitionKey(encodedName)
+            for ([encodedName, value] in profileDefinitions.getOrElse(emptyMap())) {
+                val [profileName, definitionName] = decodeProfileDefinitionKey(encodedName)
                 if (profileName == selectedProfile) effectiveDefinitions[definitionName] = value
             }
         }
@@ -204,6 +204,9 @@ public class PreProcessorPlugin : Plugin<Project> {
         project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
             val commonMain = extension.sourceSets.maybeCreate("commonMain")
             val commonMainOutput = generatedSourceDirectory(project, "commonMain")
+            commonMain.onComputedDefinition = {
+                markTaskIncompatibleWithConfigurationCache(generationTask)
+            }
             generationTask.configure { task ->
                 configureGenerationTask(task, extension, commonMain, commonMainOutput)
             }
@@ -226,8 +229,23 @@ public class PreProcessorPlugin : Plugin<Project> {
             "generateKotlinDefinitionsFor${sourceSetName.replaceFirstChar { it.uppercase() }}"
         }
         val outputDirectory = generatedSourceDirectory(project, sourceSetName)
-        return project.tasks.register(taskName, GenerateDefinitionsTask::class.java) { task ->
+        val generationTask = project.tasks.register(taskName, GenerateDefinitionsTask::class.java) { task ->
             configureGenerationTask(task, extension, sourceSet, outputDirectory)
+        }
+        extension.computedDefinitionActions.add {
+            markTaskIncompatibleWithConfigurationCache(generationTask)
+        }
+        sourceSet.onComputedDefinition = {
+            markTaskIncompatibleWithConfigurationCache(generationTask)
+        }
+        return generationTask
+    }
+
+    private fun markTaskIncompatibleWithConfigurationCache(task: TaskProvider<GenerateDefinitionsTask>) {
+        task.configure { generationTask ->
+            generationTask.notCompatibleWithConfigurationCache(
+                "Definition lambdas are evaluated for each build and may change between builds",
+            )
         }
     }
 

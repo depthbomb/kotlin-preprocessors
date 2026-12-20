@@ -54,6 +54,70 @@ class PreProcessorPluginTest {
     }
 
     @Test
+    fun `resolves definitions that use providers exec and Java time`() {
+        withTempProject { projectDir ->
+            projectDir.resolve("settings.gradle.kts").writeText("rootProject.name = \"test-project\"\n")
+            projectDir.resolve("build.gradle.kts").writeText(
+                """
+                import java.time.Instant
+
+                plugins {
+                    id("io.github.depthbomb.kotlin-preprocessors")
+                }
+
+                kotlinDefinitions {
+                    define("APP_GIT_HASH") {
+                        providers.exec {
+                            commandLine("cmd", "/c", "echo", "testhash")
+                        }.standardOutput.asText.get().trim()
+                    }
+                    define("APP_BUILD_DATE") {
+                        Instant.now().toString()
+                    }
+                }
+                """.trimIndent() + "\n",
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments(
+                    "generateKotlinDefinitions",
+                    "--configuration-cache",
+                    "--configuration-cache-problems=fail",
+                    "--stacktrace",
+                )
+                .build()
+
+            assertEquals(TaskOutcome.SUCCESS, result.task(":generateKotlinDefinitions")?.outcome)
+            val generatedFile = projectDir.resolve(
+                "build/generated/sources/kotlinDefinitions/main/kotlin/BuildConfig.kt",
+            )
+            val generated = generatedFile.readText()
+            assertTrue(generated.contains("public const val APP_GIT_HASH: String = \"testhash\""))
+            assertTrue(generated.contains("public const val APP_BUILD_DATE: String = \""))
+
+            val secondResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments(
+                    "generateKotlinDefinitions",
+                    "--configuration-cache",
+                    "--configuration-cache-problems=fail",
+                    "--stacktrace",
+                )
+                .build()
+
+            assertEquals(
+                TaskOutcome.SUCCESS,
+                secondResult.task(":generateKotlinDefinitions")?.outcome,
+                secondResult.output
+            )
+            assertNotEquals(generated, generatedFile.readText(), secondResult.output)
+        }
+    }
+
+    @Test
     fun `rejects unsupported values returned by definition lambdas`() {
         withTempProject { projectDir ->
             projectDir.resolve("settings.gradle.kts").writeText("rootProject.name = \"test-project\"\n")

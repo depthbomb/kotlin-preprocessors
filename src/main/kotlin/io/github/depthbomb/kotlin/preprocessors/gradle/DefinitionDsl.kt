@@ -2,7 +2,8 @@ package io.github.depthbomb.kotlin.preprocessors.gradle
 
 import io.github.depthbomb.kotlin.preprocessors.codegen.DEFAULT_DEFINITIONS_OBJECT_NAME
 import io.github.depthbomb.kotlin.preprocessors.codegen.DEFINITIONS_PACKAGE
-import org.gradle.api.*
+import org.gradle.api.Action
+import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.*
 import javax.inject.Inject
@@ -23,6 +24,9 @@ public open class PreProcessorDefinitionSpec internal constructor(
     private val providerFactory: ProviderFactory,
     private val keyPrefix: String = "",
 ) {
+    internal var hasComputedDefinitions: Boolean = false
+    internal var onComputedDefinition: () -> Unit = {}
+
     internal val definitions: MapProperty<String, Any>
         get() = values
 
@@ -70,14 +74,16 @@ public open class PreProcessorDefinitionSpec internal constructor(
      *
      * The lambda is evaluated lazily when Gradle resolves the generation task's inputs. Its result must be a supported,
      * non-null Kotlin constant type: `Boolean`, `Byte`, `Short`, `Int`, `Long`, `Char`, `Float`, `Double`, or `String`.
-     * The computed value is tracked as a task input and emitted as a Kotlin `const val`.
-     * Keep the computation independent of project state for configuration-cache compatibility; use the [Provider]
-     * overload for Gradle-managed values.
+     * The computed value is tracked as a task input and emitted as a Kotlin `const val`. Tasks with computed definitions
+     * are not compatible with the configuration cache because its provider results are reused between builds. Use the
+     * [Provider] overload for values that can be represented as Gradle providers.
      *
      * @param name generated property name; it must be a valid Kotlin identifier.
      * @param value computation that returns a supported, non-null constant value.
      */
     public fun define(name: String, value: () -> Any) {
+        hasComputedDefinitions = true
+        onComputedDefinition()
         define(name, providerFactory.provider { value() })
     }
 
@@ -183,8 +189,12 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
         objects.domainObjectContainer(PreProcessorSourceSet::class.java) { name ->
             PreProcessorSourceSet(name, objects, providerFactory)
         }
+    internal val computedDefinitionActions = mutableListOf<() -> Unit>()
 
     init {
+        onComputedDefinition = {
+            computedDefinitionActions.forEach { action -> action() }
+        }
         sourceSets.maybeCreate("main")
     }
 
@@ -223,13 +233,16 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
     public fun profile(name: String, action: Action<in PreProcessorDefinitionSpec>) {
         require(name.isNotBlank()) { "Profile name must not be blank" }
         profileNames.add(name)
-        action.execute(
-            PreProcessorDefinitionSpec(
-                profileDefinitions,
-                providerFactory,
-                profileDefinitionPrefix(name),
-            ),
+        val profile = PreProcessorDefinitionSpec(
+            profileDefinitions,
+            providerFactory,
+            profileDefinitionPrefix(name),
         )
+        action.execute(profile)
+        if (profile.hasComputedDefinitions) {
+            hasComputedDefinitions = true
+            onComputedDefinition()
+        }
     }
 }
 

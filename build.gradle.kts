@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.versions)
 }
 
-version = "0.3.0"
+version = "0.3.1"
 description = "Gradle plugin that generates Kotlin compile-time definition constants from Gradle build script values."
 
 dependencies {
