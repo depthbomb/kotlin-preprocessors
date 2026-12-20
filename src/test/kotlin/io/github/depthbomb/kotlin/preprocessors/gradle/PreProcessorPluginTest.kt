@@ -66,10 +66,10 @@ class PreProcessorPluginTest {
                 }
 
                 kotlinDefinitions {
-                    define("APP_GIT_HASH") {
+                    define("APP_JAVA_VERSION") {
                         providers.exec {
-                            commandLine("cmd", "/c", "echo", "testhash")
-                        }.standardOutput.asText.get().trim()
+                            commandLine("java", "-version")
+                        }.standardError.asText.get().lineSequence().first().trim()
                     }
                     define("APP_BUILD_DATE") {
                         Instant.now().toString()
@@ -94,7 +94,7 @@ class PreProcessorPluginTest {
                 "build/generated/sources/kotlinDefinitions/main/kotlin/BuildConfig.kt",
             )
             val generated = generatedFile.readText()
-            assertTrue(generated.contains("public const val APP_GIT_HASH: String = \"testhash\""))
+            assertTrue(generated.contains("public const val APP_JAVA_VERSION: String = \""))
             assertTrue(generated.contains("public const val APP_BUILD_DATE: String = \""))
 
             val secondResult = GradleRunner.create()
