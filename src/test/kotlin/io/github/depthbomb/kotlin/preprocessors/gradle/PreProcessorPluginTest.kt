@@ -300,6 +300,81 @@ class PreProcessorPluginTest {
     }
 
     @Test
+    fun `does not resolve providers in inactive profiles`() {
+        withTempProject { projectDir ->
+            projectDir.resolve("settings.gradle.kts").writeText("rootProject.name = \"test-project\"\n")
+            projectDir.resolve("build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.depthbomb.kotlin-preprocessors")
+                }
+
+                kotlinDefinitions {
+                    activeProfile.set("dev")
+                    profile("dev") {
+                        define("VALUE", "dev")
+                    }
+                    profile("prod") {
+                        define("UNUSED") {
+                            println("INACTIVE_PROFILE_PROVIDER_EVALUATED")
+                            "prod"
+                        }
+                    }
+                }
+                """.trimIndent() + "\n",
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("generateKotlinDefinitions")
+                .build()
+
+            assertFalse(result.output.contains("INACTIVE_PROFILE_PROVIDER_EVALUATED"), result.output)
+            val generated = projectDir.resolve(
+                "build/generated/sources/kotlinDefinitions/main/kotlin/BuildConfig.kt",
+            ).readText()
+            assertTrue(generated.contains("public const val VALUE: String = \"dev\""))
+        }
+    }
+
+    @Test
+    fun `does not resolve shared providers replaced by source set definitions`() {
+        withTempProject { projectDir ->
+            projectDir.resolve("settings.gradle.kts").writeText("rootProject.name = \"test-project\"\n")
+            projectDir.resolve("build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.depthbomb.kotlin-preprocessors")
+                }
+
+                kotlinDefinitions {
+                    define("VALUE") {
+                        println("OVERRIDDEN_SHARED_PROVIDER_EVALUATED")
+                        "shared"
+                    }
+                    sourceSet("test") {
+                        define("VALUE", "test")
+                    }
+                }
+                """.trimIndent() + "\n",
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("generateKotlinDefinitionsForTest")
+                .build()
+
+            assertFalse(result.output.contains("OVERRIDDEN_SHARED_PROVIDER_EVALUATED"), result.output)
+            val generated = projectDir.resolve(
+                "build/generated/sources/kotlinDefinitions/test/kotlin/BuildConfig.kt",
+            ).readText()
+            assertTrue(generated.contains("public const val VALUE: String = \"test\""))
+        }
+    }
+
+    @Test
     fun `fails with a useful message when the selected profile is unknown`() {
         withTempProject { projectDir ->
             projectDir.resolve("settings.gradle.kts").writeText("rootProject.name = \"test-project\"\n")

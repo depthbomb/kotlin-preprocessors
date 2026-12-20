@@ -15,20 +15,17 @@ import javax.inject.Inject
  * Provider-backed values remain lazy until a generation task needs its input. Names and resolved values are validated
  * when that task runs.
  *
- * @param values Gradle-managed map holding the declarations.
+ * @param definitionValues values declared for this scope.
+ * @param definitionNames Gradle-managed set of declaration names.
  * @param providerFactory Gradle provider factory used to keep computed definitions lazy.
- * @param keyPrefix prefix used internally to namespace profile definitions.
  */
 public open class PreProcessorDefinitionSpec internal constructor(
-    private val values: MapProperty<String, Any>,
+    internal val definitionValues: MutableMap<String, Any>,
+    internal val definitionNames: SetProperty<String>,
     private val providerFactory: ProviderFactory,
-    private val keyPrefix: String = "",
 ) {
     internal var hasComputedDefinitions: Boolean = false
     internal var onComputedDefinition: () -> Unit = {}
-
-    internal val definitions: MapProperty<String, Any>
-        get() = values
 
     /**
      * Defines a boolean constant with value `true`.
@@ -36,7 +33,7 @@ public open class PreProcessorDefinitionSpec internal constructor(
      * @param name generated property name; it must be a valid Kotlin identifier.
      */
     public fun define(name: String) {
-        values.put(keyPrefix + name, true)
+        storeDefinition(name, true)
     }
 
     /**
@@ -50,11 +47,10 @@ public open class PreProcessorDefinitionSpec internal constructor(
      * @param value constant value or a provider that resolves to a supported, non-null constant value.
      */
     public fun define(name: String, value: Any) {
-        val key = keyPrefix + name
         if (value is Provider<*>) {
             define(name, value)
         } else {
-            values.put(key, value)
+            storeDefinition(name, value)
         }
     }
 
@@ -65,8 +61,7 @@ public open class PreProcessorDefinitionSpec internal constructor(
      * @param value provider that resolves to a supported, non-null constant value.
      */
     public fun define(name: String, value: Provider<*>) {
-        val key = keyPrefix + name
-        values.put(key, value)
+        storeDefinition(name, value)
     }
 
     /**
@@ -85,6 +80,11 @@ public open class PreProcessorDefinitionSpec internal constructor(
         hasComputedDefinitions = true
         onComputedDefinition()
         define(name, providerFactory.provider { value() })
+    }
+
+    private fun storeDefinition(key: String, value: Any) {
+        definitionValues[key] = value
+        definitionNames.add(key)
     }
 
     /**
@@ -117,7 +117,8 @@ public class PreProcessorSourceSet internal constructor(
     objects: ObjectFactory,
     providerFactory: ProviderFactory,
 ) : PreProcessorDefinitionSpec(
-    objects.mapProperty(String::class.java, Any::class.java).convention(emptyMap()),
+    linkedMapOf(),
+    objects.setProperty(String::class.java).convention(emptySet()),
     providerFactory,
 ) {
     /**
@@ -148,10 +149,11 @@ public class PreProcessorSourceSet internal constructor(
  * @param providerFactory Gradle provider factory used to keep computed definitions lazy.
  */
 public abstract class PreProcessorPluginExtension @Inject constructor(
-    objects: ObjectFactory,
+    private val objects: ObjectFactory,
     private val providerFactory: ProviderFactory,
 ) : PreProcessorDefinitionSpec(
-    objects.mapProperty(String::class.java, Any::class.java).convention(emptyMap()),
+    linkedMapOf(),
+    objects.setProperty(String::class.java).convention(emptySet()),
     providerFactory,
 ) {
 
@@ -179,11 +181,9 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
      */
     public val activeProfile: Property<String> = objects.property(String::class.java)
 
-    internal val profileDefinitions: MapProperty<String, Any> =
-        objects.mapProperty(String::class.java, Any::class.java).convention(emptyMap())
-
     internal val profileNames: SetProperty<String> =
         objects.setProperty(String::class.java).convention(emptySet())
+    internal val profiles: MutableMap<String, PreProcessorDefinitionSpec> = linkedMapOf()
 
     internal val sourceSets: NamedDomainObjectContainer<PreProcessorSourceSet> =
         objects.domainObjectContainer(PreProcessorSourceSet::class.java) { name ->
@@ -233,11 +233,13 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
     public fun profile(name: String, action: Action<in PreProcessorDefinitionSpec>) {
         require(name.isNotBlank()) { "Profile name must not be blank" }
         profileNames.add(name)
-        val profile = PreProcessorDefinitionSpec(
-            profileDefinitions,
-            providerFactory,
-            profileDefinitionPrefix(name),
-        )
+        val profile = profiles.getOrPut(name) {
+            PreProcessorDefinitionSpec(
+                linkedMapOf(),
+                objects.setProperty(String::class.java).convention(emptySet()),
+                providerFactory,
+            )
+        }
         action.execute(profile)
         if (profile.hasComputedDefinitions) {
             hasComputedDefinitions = true
@@ -245,5 +247,3 @@ public abstract class PreProcessorPluginExtension @Inject constructor(
         }
     }
 }
-
-internal fun profileDefinitionPrefix(profileName: String): String = "${profileName.length}:$profileName"
