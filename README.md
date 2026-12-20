@@ -14,7 +14,7 @@ and build numbers.
 ```kotlin
 plugins {
     kotlin("jvm") version "2.5.0"
-    id("io.github.depthbomb.kotlin-preprocessors") version "0.3.0"
+    id("io.github.depthbomb.kotlin-preprocessors") version "0.3.1"
 }
 ```
 
@@ -76,7 +76,7 @@ target needs its own object:
 ```kotlin
 plugins {
     kotlin("multiplatform") version "2.5.0"
-    id("io.github.depthbomb.kotlin-preprocessors") version "0.3.0"
+    id("io.github.depthbomb.kotlin-preprocessors") version "0.3.1"
 }
 
 kotlin {
